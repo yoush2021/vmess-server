@@ -1,0 +1,80 @@
+#!/bin/bash
+# V2Ray 一键安装脚本
+
+# 检查是否为 root 用户
+if [ "$EUID" -ne 0 ]; then
+    echo "请使用 root 用户运行此脚本"
+    exit 1
+fi
+
+# 更新系统并安装必要工具
+apt update && apt upgrade -y
+apt install curl wget unzip -y
+
+# 下载并执行官方安装脚本
+bash <(curl -L https://raw.githubusercontent.com/v2fly/fhs-install-v2ray/master/install-release.sh)
+
+# 生成 UUID
+UUID=$(cat /proc/sys/kernel/random/uuid)
+
+# 创建配置文件
+cat > /usr/local/etc/v2ray/config.json << EOF
+{
+  "inbounds": [{
+    "port": 10086,
+    "protocol": "vmess",
+    "settings": {
+      "clients": [
+        {
+          "id": "$UUID",
+          "alterId": 0,
+          "security": "auto"
+        }
+      ]
+    },
+    "streamSettings": {
+      "network": "ws",
+      "wsSettings": {
+        "path": "/ray"
+      }
+    }
+  }],
+  "outbounds": [{
+    "protocol": "freedom",
+    "settings": {}
+  }]
+}
+EOF
+
+# 启动 V2Ray 并设置开机自启
+systemctl enable v2ray
+systemctl start v2ray
+systemctl status v2ray
+
+# 获取服务器 IP
+SERVER_IP=$(curl -s ipv4.icanhazip.com)
+
+# 输出配置信息
+echo "=========================================="
+echo "V2Ray 部署完成！"
+echo "服务器 IP: $SERVER_IP"
+echo "端口: 10086"
+echo "UUID: $UUID"
+echo "传输协议: WebSocket"
+echo "路径: /ray"
+echo "=========================================="
+echo "VMess 链接:"
+echo "vmess://$(echo -n '{
+  "v": "2",
+  "ps": "VPS-VMess",
+  "add": "'$SERVER_IP'",
+  "port": "10086",
+  "id": "'$UUID'",
+  "aid": "0",
+  "net": "ws",
+  "type": "none",
+  "host": "",
+  "path": "/ray",
+  "tls": "none"
+}' | base64 -w 0)"
+echo "=========================================="
